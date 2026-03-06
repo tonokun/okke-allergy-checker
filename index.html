@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ぽっけチェッカー">
+    <meta name="theme-color" content="#4a90d9">
+    <title>ぽっけのアレルギーチェッカー</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+            background: #f0f4f8; color: #333; min-height: 100vh; -webkit-text-size-adjust: 100%;
+        }
+        .header {
+            background: linear-gradient(135deg, #4a90d9, #67b26f);
+            color: white; padding: 16px 20px; text-align: center;
+            position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+        }
+        .header h1 { font-size: 20px; margin-bottom: 4px; }
+        .header p { font-size: 11px; opacity: 0.9; }
+        .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+        .tab-container {
+            display: flex; gap: 4px; margin-bottom: 16px;
+            background: white; border-radius: 12px; padding: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .tab-btn {
+            flex: 1; padding: 10px 4px; border: none; background: transparent;
+            border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600;
+            color: #666; transition: all 0.2s;
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+        }
+        .tab-btn.active { background: #4a90d9; color: white; }
+        .tab-btn:hover:not(.active) { background: #e8f0fe; }
+        .tab-icon { font-size: 20px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .card {
+            background: white; border-radius: 12px; padding: 20px;
+            margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .card h2 { font-size: 16px; margin-bottom: 12px; color: #333; }
+        .legend {
+            display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px;
+            padding: 10px; background: white; border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+        .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+        .legend-dot.toxic { background: #880000; }
+        .legend-dot.lv3 { background: #c62828; }
+        .legend-dot.lv2 { background: #e65100; }
+        .legend-dot.lv1 { background: #2e7d32; }
+        .legend-dot.safe { background: #66bb6a; }
+        .input-area textarea {
+            width: 100%; height: 120px; border: 2px solid #ddd; border-radius: 8px;
+            padding: 12px; font-size: 15px; font-family: inherit;
+            resize: vertical; transition: border-color 0.2s;
+        }
+        .input-area textarea:focus { outline: none; border-color: #4a90d9; }
+        .input-hint { font-size: 12px; color: #888; margin-top: 6px; }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            padding: 12px 24px; border: none; border-radius: 8px;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+            transition: all 0.2s; width: 100%; margin-top: 12px;
+        }
+        .btn-primary { background: #4a90d9; color: white; }
+        .btn-primary:hover { background: #3a7bc8; }
+        .results-area { display: none; }
+        .result-summary {
+            padding: 16px; border-radius: 10px; margin-bottom: 12px;
+            text-align: center; font-size: 18px; font-weight: 700;
+        }
+        .result-safe { background: #e8f5e9; color: #2e7d32; border: 2px solid #a5d6a7; }
+        .result-warning { background: #fff3e0; color: #e65100; border: 2px solid #ffcc80; }
+        .result-danger { background: #ffebee; color: #c62828; border: 2px solid #ef9a9a; }
+        .result-toxic { background: #4a0010; color: #fff; border: 2px solid #ff1744; }
+        .result-unknown { background: #e3f2fd; color: #1565c0; border: 2px solid #90caf9; }
+        .match-group { margin-bottom: 12px; }
+        .match-group-title {
+            font-size: 14px; font-weight: 700; padding: 8px 12px;
+            border-radius: 6px; margin-bottom: 6px;
+        }
+        .match-group-title.level-toxic { background: #4a0010; color: #fff; }
+        .match-group-title.level3 { background: #ffebee; color: #c62828; }
+        .match-group-title.level2 { background: #fff3e0; color: #e65100; }
+        .match-group-title.level1 { background: #e8f5e9; color: #2e7d32; }
+        .match-group-title.level-safe { background: #e8f5e9; color: #388e3c; }
+        .match-item {
+            padding: 8px 12px; border-bottom: 1px solid #f0f0f0;
+            font-size: 14px; display: flex; align-items: flex-start; gap: 8px;
+        }
+        .match-item:last-child { border-bottom: none; }
+        .match-item-reason { font-size: 12px; color: #888; margin-top: 2px; }
+        .level-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 4px;
+            font-size: 11px; font-weight: 700; color: white; white-space: nowrap; flex-shrink: 0;
+        }
+        .level-badge.toxic { background: #880000; }
+        .level-badge.lv3 { background: #c62828; }
+        .level-badge.lv2 { background: #e65100; }
+        .level-badge.lv1 { background: #2e7d32; }
+        .level-badge.safe { background: #66bb6a; }
+        .search-input {
+            width: 100%; padding: 10px 12px; border: 2px solid #ddd;
+            border-radius: 8px; font-size: 15px; margin-bottom: 12px;
+        }
+        .search-input:focus { outline: none; border-color: #4a90d9; }
+        .filter-row { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+        .filter-btn {
+            padding: 6px 12px; border: 2px solid #ddd; border-radius: 20px;
+            background: white; font-size: 12px; cursor: pointer; font-weight: 600; transition: all 0.2s;
+        }
+        .filter-btn.active { border-color: #4a90d9; background: #e8f0fe; color: #4a90d9; }
+        .filter-btn.f-toxic.active { border-color: #880000; background: #ffebee; color: #880000; }
+        .filter-btn.f-lv3.active { border-color: #c62828; background: #ffebee; color: #c62828; }
+        .filter-btn.f-lv2.active { border-color: #e65100; background: #fff3e0; color: #e65100; }
+        .filter-btn.f-lv1.active { border-color: #2e7d32; background: #e8f5e9; color: #2e7d32; }
+        .filter-btn.f-safe.active { border-color: #66bb6a; background: #e8f5e9; color: #388e3c; }
+        .allergy-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .allergy-table th {
+            background: #4a90d9; color: white; padding: 8px 10px;
+            text-align: left; position: sticky; top: 0;
+        }
+        .allergy-table.env th { background: #67b26f; }
+        .allergy-table td { padding: 7px 10px; border-bottom: 1px solid #eee; }
+        .allergy-table tr:hover { background: #f0f4f8; }
+        .table-container { max-height: 400px; overflow-y: auto; border-radius: 8px; border: 1px solid #ddd; }
+        .footer { text-align: center; padding: 20px; font-size: 11px; color: #aaa; }
+        @media (max-width: 400px) { .tab-btn { font-size: 10px; padding: 8px 2px; } .tab-icon { font-size: 18px; } }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>&#x1F43E; ぽっけのアレルギーチェッカー</h1>
+    <p>食品331項目 + 環境104項目 + 犬全般NG食品で総合判定</p>
+</div>
+<div class="container">
+    <div class="legend">
+        <div class="legend-item"><div class="legend-dot toxic"></div>犬NG</div>
+        <div class="legend-item"><div class="legend-dot lv3"></div>Lv3(停止)</div>
+        <div class="legend-item"><div class="legend-dot lv2"></div>Lv2(注意)</div>
+        <div class="legend-item"><div class="legend-dot lv1"></div>Lv1(観察)</div>
+        <div class="legend-item"><div class="legend-dot safe"></div>異常なし</div>
+    </div>
+    <div class="tab-container">
+        <button class="tab-btn active" onclick="switchTab('text')"><span class="tab-icon">&#x1F50D;</span>判定</button>
+        <button class="tab-btn" onclick="switchTab('food')"><span class="tab-icon">&#x1F356;</span>食品一覧</button>
+        <button class="tab-btn" onclick="switchTab('env')"><span class="tab-icon">&#x1F333;</span>環境一覧</button>
+    </div>
+    <div id="tab-text" class="tab-content active">
+        <div class="card">
+            <h2>&#x1F4DD; 原材料を入力して判定</h2>
+            <div class="input-area">
+                <textarea id="ingredientInput" placeholder="商品の原材料名をここに入力&#10;&#10;例：鶏肉、米、小麦粉、大豆、チョコレート"></textarea>
+                <p class="input-hint">&#x1F4A1; カンマ（、）やスペースで区切って入力してください</p>
+            </div>
+            <button class="btn btn-primary" onclick="analyzeText()">&#x1F50D; 判定する</button>
+        </div>
+        <div id="textResults" class="results-area"></div>
+    </div>
+    <div id="tab-food" class="tab-content">
+        <div class="card">
+            <h2>&#x1F356; 食品 &amp; 犬NG成分一覧</h2>
+            <input type="text" class="search-input" id="foodSearch" placeholder="&#x1F50D; 成分名で検索..." oninput="filterList('food')">
+            <div class="filter-row">
+                <button class="filter-btn f-toxic active" onclick="toggleFilter('food','toxic',this)">&#x2620;&#xFE0F; 犬NG</button>
+                <button class="filter-btn f-lv3 active" onclick="toggleFilter('food','lv3',this)">Lv3</button>
+                <button class="filter-btn f-lv2 active" onclick="toggleFilter('food','lv2',this)">Lv2</button>
+                <button class="filter-btn f-lv1 active" onclick="toggleFilter('food','lv1',this)">Lv1</button>
+                <button class="filter-btn f-safe active" onclick="toggleFilter('food','safe',this)">OK</button>
+            </div>
+            <div class="table-container">
+                <table class="allergy-table"><thead><tr><th style="width:70px;">レベル</th><th>成分名</th><th>カテゴリ</th></tr></thead><tbody id="foodTableBody"></tbody></table>
+            </div>
+            <p style="font-size:12px;color:#888;margin-top:8px;" id="foodCount"></p>
+        </div>
+    </div>
+    <div id="tab-env" class="tab-content">
+        <div class="card">
+            <h2>&#x1F333; 環境アレルギー一覧</h2>
+            <input type="text" class="search-input" id="envSearch" placeholder="&#x1F50D; 項目名で検索..." oninput="filterList('env')">
+            <div class="filter-row">
+                <button class="filter-btn f-lv3 active" onclick="toggleFilter('env','lv3',this)">Lv3</button>
+                <button class="filter-btn f-lv2 active" onclick="toggleFilter('env','lv2',this)">Lv2</button>
+                <button class="filter-btn f-lv1 active" onclick="toggleFilter('env','lv1',this)">Lv1</button>
+                <button class="filter-btn f-safe active" onclick="toggleFilter('env','safe',this)">OK</button>
+            </div>
+            <div class="table-container">
+                <table class="allergy-table env"><thead><tr><th style="width:70px;">レベル</th><th>項目名</th><th>英語名</th></tr></thead><tbody id="envTableBody"></tbody></table>
+            </div>
+            <p style="font-size:12px;color:#888;margin-top:8px;" id="envCount"></p>
+        </div>
+    </div>
+    <div class="footer">
+        <p>検査期間：2024年8月30日〜9月6日 ｜ 池田ぽっけ様 アレミッケ検査</p>
+        <p style="margin-top:4px; color:#c00;">※ 判定は参考情報です。正確な診断は獣医師にご相談ください。</p>
+    </div>
+</div>
+<script>
+const DOG_TOXIC=[
+{name_ja:"チョコレート",name_en:"Chocolate",category:"犬NG食品",level:-1,reason:"テオブロミンが犬に有毒。少量でも嘔吐・下痢、大量で心不全の危険",keywords:["チョコレート","チョコ","ショコラ","ココア","カカオ","chocolate","cocoa","cacao"]},
+{name_ja:"ぶどう・レーズン",name_en:"Grapes/Raisins",category:"犬NG食品",level:-1,reason:"腎不全を引き起こす可能性。少量でも危険",keywords:["ぶどう","ブドウ","葡萄","レーズン","干しぶどう","grape","raisin","マスカット"]},
+{name_ja:"たまねぎ",name_en:"Onion",category:"犬NG食品",level:-1,reason:"赤血球を破壊し溶血性貧血を起こす",keywords:["たまねぎ","タマネギ","玉ねぎ","玉葱","オニオン","onion"]},
+{name_ja:"長ねぎ",name_en:"Green Onion",category:"犬NG食品",level:-1,reason:"たまねぎと同じ成分で溶血性貧血の危険",keywords:["長ねぎ","長ネギ","白ネギ","ねぎ","ネギ","葱"]},
+{name_ja:"にら",name_en:"Chives",category:"犬NG食品",level:-1,reason:"ネギ類と同じ有毒成分を含む",keywords:["にら","ニラ","韮"]},
+{name_ja:"らっきょう",name_en:"Rakkyo",category:"犬NG食品",level:-1,reason:"ネギ類と同じ有毒成分を含む",keywords:["らっきょう","ラッキョウ"]},
+{name_ja:"アボカド",name_en:"Avocado",category:"犬NG食品",level:-1,reason:"ペルシンが嘔吐・下痢を引き起こす",keywords:["アボカド","avocado"]},
+{name_ja:"マカダミアナッツ",name_en:"Macadamia Nuts",category:"犬NG食品",level:-1,reason:"嘔吐、高熱、筋肉の震え、後ろ足の麻痺",keywords:["マカダミアナッツ","マカダミア","macadamia"]},
+{name_ja:"カフェイン",name_en:"Caffeine",category:"犬NG食品",level:-1,reason:"心臓と神経系に強い影響。不整脈や痙攣の危険",keywords:["カフェイン","caffeine","コーヒー","coffee"]},
+{name_ja:"アルコール",name_en:"Alcohol",category:"犬NG食品",level:-1,reason:"少量でも中毒症状。嘔吐、下痢、昏睡の危険",keywords:["アルコール","エタノール","alcohol","ビール","ワイン","日本酒","焼酎"]},
+{name_ja:"キシリトール",name_en:"Xylitol",category:"犬NG食品",level:-1,reason:"急激な低血糖と肝不全。非常に危険",keywords:["キシリトール","xylitol"]},
+{name_ja:"ナツメグ",name_en:"Nutmeg",category:"犬NG食品",level:-1,reason:"幻覚、嘔吐、痙攣を引き起こす",keywords:["ナツメグ","nutmeg"]},
+{name_ja:"銀杏",name_en:"Ginkgo Nut",category:"犬NG食品",level:-1,reason:"メチルピリドキシンが痙攣を引き起こす",keywords:["銀杏","ぎんなん","ギンナン"]},
+{name_ja:"唐辛子・香辛料",name_en:"Hot Pepper",category:"犬NG食品",level:-1,reason:"胃腸への強い刺激。嘔吐、下痢、胃炎の原因",keywords:["唐辛子","とうがらし","トウガラシ","カプサイシン","ハバネロ","chili"]},
+{name_ja:"人工甘味料",name_en:"Artificial Sweeteners",category:"犬NG食品",level:-1,reason:"特にキシリトールが危険。低血糖や肝障害のリスク",keywords:["人工甘味料","アスパルテーム","スクラロース","アセスルファム"]}
+];
+const FOOD_DATA=[
+{name_ja:"E310 没食子酸プロピル",name_en:"Propyl Gallate",category:"抗酸化剤",level:3,keywords:["没食子酸","プロピル","E310"]},
+{name_ja:"チーズ(ブルー)",name_en:"Cheese blue",category:"乳製品",level:3,keywords:["ブルーチーズ","青カビチーズ"]},
+{name_ja:"牛乳(無脂肪)",name_en:"Milk fat-free",category:"乳製品",level:3,keywords:["無脂肪乳","スキムミルク","脱脂乳"]},
+{name_ja:"牛乳(低脂肪)",name_en:"Milk low-fat",category:"乳製品",level:3,keywords:["低脂肪乳","低脂肪牛乳"]},
+{name_ja:"牛乳(全乳)",name_en:"Milk whole",category:"乳製品",level:3,keywords:["牛乳","全乳","ミルク"]},
+{name_ja:"ココナッツオイル",name_en:"Coconut Oil",category:"油脂",level:3,keywords:["ココナッツオイル","ココナッツ油","ヤシ油","coconut oil"]},
+{name_ja:"フラックスシードオイル(亜麻仁油)",name_en:"Flaxseed Oil",category:"油脂",level:3,keywords:["フラックスシードオイル","亜麻仁油","アマニ油"]},
+{name_ja:"オリーブオイル",name_en:"Olive Oil",category:"油脂",level:3,keywords:["オリーブオイル","オリーブ油","olive oil"]},
+{name_ja:"E123 アマランス（赤色2号）",name_en:"Amaranth",category:"食用色素",level:3,keywords:["アマランス","赤色2号","E123"]},
+{name_ja:"アルラレッド AC（赤色40号）",name_en:"Allura Red AC",category:"食用色素",level:3,keywords:["アルラレッド","赤色40号","E129"]},
+{name_ja:"インジゴカルミン（青色2号）",name_en:"Indigo Carmine",category:"食用色素",level:3,keywords:["インジゴカルミン","青色2号","E132"]},
+{name_ja:"りんご(ジョナゴールド)",name_en:"Apple jona gold",category:"果物",level:3,keywords:["ジョナゴールド"]},
+{name_ja:"りんご(つがる)",name_en:"Apple tsugaru",category:"果物",level:3,keywords:["つがる"]},
+{name_ja:"さくらんぼ",name_en:"Cherries",category:"果物",level:3,keywords:["さくらんぼ","サクランボ","チェリー","cherry"]},
+{name_ja:"クランベリー",name_en:"Cranberry",category:"果物",level:3,keywords:["クランベリー","cranberry"]},
+{name_ja:"コーングルテン",name_en:"Corn Gluten",category:"穀物",level:3,keywords:["コーングルテン","corn gluten"]},
+{name_ja:"アワ",name_en:"Millet",category:"穀物",level:3,keywords:["アワ","粟","millet"]},
+{name_ja:"オート麦",name_en:"Oat",category:"穀物",level:3,keywords:["オート麦","オーツ麦","オーツ","えん麦","燕麦","oat"]},
+{name_ja:"玄米麹",name_en:"Unpolished Rice Malt",category:"穀物",level:3,keywords:["玄米麹","玄米こうじ"]},
+{name_ja:"小麦グルテン",name_en:"Wheat Gluten",category:"穀物",level:3,keywords:["小麦グルテン","グルテン","wheat gluten","gluten"]},
+{name_ja:"チアシード",name_en:"Chia Seeds",category:"その他",level:3,keywords:["チアシード","chia"]},
+{name_ja:"昆布",name_en:"Kelp",category:"その他",level:3,keywords:["昆布","こんぶ","コンブ","kelp"]},
+{name_ja:"マタタビ",name_en:"Silvervine",category:"その他",level:3,keywords:["マタタビ","またたび"]},
+{name_ja:"ユッカエキス",name_en:"Yucca Extract",category:"その他",level:3,keywords:["ユッカ","yucca"]},
+{name_ja:"アーモンド",name_en:"Almond",category:"ナッツ",level:3,keywords:["アーモンド","almond"]},
+{name_ja:"E222 亜硫酸水素ナトリウム",name_en:"Sodium Hydrogen Sulphite",category:"保存料",level:3,keywords:["亜硫酸水素ナトリウム","E222"]},
+{name_ja:"ビフィズス菌ブレーベ",name_en:"Bifidobacterium breve",category:"プロバイオ",level:3,keywords:["ビフィズス菌ブレーベ"]},
+{name_ja:"ビフィズス菌インファンティス",name_en:"Bifidobacterium infantis",category:"プロバイオ",level:3,keywords:["ビフィズス菌インファンティス"]},
+{name_ja:"乾燥バチルスリケニフォルミス発酵物",name_en:"Bacillus Licheniformis",category:"プロバイオ",level:3,keywords:["バチルス","リケニフォルミス"]},
+{name_ja:"乾燥リゾプスオリゼ発酵物",name_en:"Rhizopus Oryzae",category:"プロバイオ",level:3,keywords:["リゾプス","オリゼ"]},
+{name_ja:"ビーフグリーントライプ",name_en:"Beef Green Tripe",category:"タンパク質",level:3,keywords:["ビーフグリーントライプ","グリーントライプ"]},
+{name_ja:"ワニ",name_en:"Crocodile",category:"タンパク質",level:3,keywords:["ワニ","ワニ肉","crocodile"]},
+{name_ja:"卵白(鶏)",name_en:"Egg White",category:"タンパク質",level:3,keywords:["卵白","鶏卵白","egg white"]},
+{name_ja:"キジ",name_en:"Pheasant",category:"タンパク質",level:3,keywords:["キジ","雉","pheasant"]},
+{name_ja:"豚肉",name_en:"Pork",category:"タンパク質",level:3,keywords:["豚肉","ポーク","豚","ぶた","pork"]},
+{name_ja:"七面鳥レバー",name_en:"Turkey Liver",category:"タンパク質",level:3,keywords:["七面鳥レバー","ターキーレバー"]},
+{name_ja:"ホエイプロテイン",name_en:"Whey Protein",category:"タンパク質",level:3,keywords:["ホエイ","ホエー","乳清","whey"]},
+{name_ja:"うなぎ",name_en:"Eel",category:"魚介類",level:3,keywords:["うなぎ","ウナギ","鰻","eel"]},
+{name_ja:"さけ(鮭)",name_en:"Salmon",category:"魚介類",level:3,keywords:["鮭","サケ","さけ","サーモン","salmon"]},
+{name_ja:"サザエ",name_en:"Sazae Snail",category:"魚介類",level:3,keywords:["サザエ","さざえ"]},
+{name_ja:"イカ",name_en:"Squid",category:"魚介類",level:3,keywords:["イカ","いか","烏賊","squid"]},
+{name_ja:"マグロ(ツナ)",name_en:"Tuna",category:"魚介類",level:3,keywords:["マグロ","まぐろ","ツナ","鮪","tuna"]},
+{name_ja:"しらす",name_en:"Whitebait",category:"魚介類",level:3,keywords:["しらす","シラス"]},
+{name_ja:"カモミール",name_en:"Chamomile",category:"ハーブ",level:3,keywords:["カモミール","chamomile"]},
+{name_ja:"ネトル",name_en:"Nettle",category:"ハーブ",level:3,keywords:["ネトル","nettle","イラクサ"]},
+{name_ja:"ローズマリーエキス",name_en:"Rosemary Extract",category:"ハーブ",level:3,keywords:["ローズマリー","rosemary"]},
+{name_ja:"パントテン酸カルシウム",name_en:"Calcium Pantothenate",category:"添加剤",level:3,keywords:["パントテン酸カルシウム"]},
+{name_ja:"タウリン",name_en:"Taurine",category:"添加剤",level:3,keywords:["タウリン","taurine"]},
+{name_ja:"ビタミンB2",name_en:"Vitamin B2",category:"添加剤",level:3,keywords:["ビタミンB2","リボフラビン","vitamin B2"]},
+{name_ja:"E406 寒天",name_en:"Agar",category:"増粘剤",level:3,keywords:["寒天","かんてん","アガー","agar","E406"]},
+{name_ja:"とうもろこし",name_en:"Corn",category:"野菜",level:3,keywords:["とうもろこし","トウモロコシ","コーン","corn","maize"]},
+{name_ja:"レタス(ロメイン)",name_en:"Lettuce romaine",category:"野菜",level:3,keywords:["ロメインレタス","romaine"]},
+{name_ja:"レンコン",name_en:"Lotus Root",category:"野菜",level:3,keywords:["レンコン","れんこん","蓮根"]},
+{name_ja:"きのこ(アガリクス)",name_en:"Mushroom agaricus",category:"野菜",level:3,keywords:["アガリクス","agaricus"]},
+{name_ja:"エンドウ(スノー)",name_en:"Peas snow",category:"野菜",level:3,keywords:["スノーエンドウ","snow pea","絹さや"]},
+{name_ja:"クリーム",name_en:"Cream",category:"乳製品",level:2,keywords:["クリーム","生クリーム","cream"]},
+{name_ja:"ヤギ乳",name_en:"Goat Milk",category:"乳製品",level:2,keywords:["ヤギ乳","山羊乳","ゴートミルク"]},
+{name_ja:"脱脂粉乳",name_en:"Nonfat Dry Milk",category:"乳製品",level:2,keywords:["脱脂粉乳","スキムミルク"]},
+{name_ja:"E444",name_en:"E444",category:"乳化剤",level:2,keywords:["E444"]},
+{name_ja:"E450 二リン酸類",name_en:"E450",category:"乳化剤",level:2,keywords:["E450","二リン酸","ピロリン酸"]},
+{name_ja:"鶏脂",name_en:"Chicken Fat",category:"油脂",level:2,keywords:["鶏脂","チキンファット","鶏油"]},
+{name_ja:"豚脂（ラード）",name_en:"Pork Fat",category:"油脂",level:2,keywords:["豚脂","ラード","lard"]},
+{name_ja:"EPA(オメガ3)",name_en:"EPA",category:"脂肪酸",level:2,keywords:["EPA","エイコサペンタエン酸"]},
+{name_ja:"リノール酸",name_en:"Linoleic Acid",category:"脂肪酸",level:2,keywords:["リノール酸"]},
+{name_ja:"E110 サンセットイエロー（黄色5号）",name_en:"Sunset Yellow",category:"食用色素",level:2,keywords:["サンセットイエロー","黄色5号","E110"]},
+{name_ja:"ブリリアントブルー（青色1号）",name_en:"Brilliant Blue",category:"食用色素",level:2,keywords:["ブリリアントブルー","青色1号","E133"]},
+{name_ja:"ブルーベリー",name_en:"Blueberries",category:"果物",level:2,keywords:["ブルーベリー","blueberry"]},
+{name_ja:"みかん",name_en:"Mandarin Orange",category:"果物",level:2,keywords:["みかん","ミカン","蜜柑","マンダリン"]},
+{name_ja:"大麦",name_en:"Barley",category:"穀物",level:2,keywords:["大麦","おおむぎ","barley"]},
+{name_ja:"そば粉",name_en:"Buckwheat Flour",category:"穀物",level:2,keywords:["そば粉","蕎麦粉"]},
+{name_ja:"コーンスターチ",name_en:"Corn Starch",category:"穀物",level:2,keywords:["コーンスターチ","corn starch"]},
+{name_ja:"フラックスシード",name_en:"Flaxseed",category:"穀物",level:2,keywords:["フラックスシード","亜麻仁"]},
+{name_ja:"オートグローツ",name_en:"Oat Groats",category:"穀物",level:2,keywords:["オートグローツ"]},
+{name_ja:"米麹",name_en:"Rice Malt",category:"穀物",level:2,keywords:["米麹","こめこうじ"]},
+{name_ja:"小麦",name_en:"Wheat",category:"穀物",level:2,keywords:["小麦","こむぎ","wheat"]},
+{name_ja:"小麦粉",name_en:"Wheat Flour",category:"穀物",level:2,keywords:["小麦粉","薄力粉","強力粉","中力粉"]},
+{name_ja:"ベータカロチン",name_en:"Beta Carotene",category:"添加剤",level:2,keywords:["ベータカロチン","βカロテン"]},
+{name_ja:"じゃがいも澱粉",name_en:"Potato Starch",category:"その他",level:2,keywords:["じゃがいも澱粉","ポテトスターチ","片栗粉"]},
+{name_ja:"スピルリナ",name_en:"Spirulina",category:"その他",level:2,keywords:["スピルリナ"]},
+{name_ja:"タピオカ",name_en:"Tapioca",category:"その他",level:2,keywords:["タピオカ","tapioca"]},
+{name_ja:"タピオカ澱粉",name_en:"Tapioca Starch",category:"その他",level:2,keywords:["タピオカ澱粉"]},
+{name_ja:"酢(リンゴ酢)",name_en:"Apple Cider Vinegar",category:"その他",level:2,keywords:["リンゴ酢"]},
+{name_ja:"酢(米酢)",name_en:"Rice Vinegar",category:"その他",level:2,keywords:["米酢","こめず"]},
+{name_ja:"ゼオライト",name_en:"Zeolite",category:"その他",level:2,keywords:["ゼオライト"]},
+{name_ja:"E202 ソルビン酸カリウム",name_en:"Potassium sorbate",category:"保存料",level:2,keywords:["ソルビン酸カリウム","E202","ソルビン酸K"]},
+{name_ja:"E221 亜硫酸ナトリウム",name_en:"Sodium Sulphite",category:"保存料",level:2,keywords:["亜硫酸ナトリウム","E221"]},
+{name_ja:"ビフィズス菌ラクティス",name_en:"Bifidobacterium lactis",category:"プロバイオ",level:2,keywords:["ビフィズス菌ラクティス"]},
+{name_ja:"乾燥腸球菌フェシウム発酵物",name_en:"Enterococcus Faecium",category:"プロバイオ",level:2,keywords:["腸球菌","フェシウム"]},
+{name_ja:"ベーコン",name_en:"Bacon",category:"タンパク質",level:2,keywords:["ベーコン","bacon"]},
+{name_ja:"ビーフジャーキー",name_en:"Beef Jerky",category:"タンパク質",level:2,keywords:["ビーフジャーキー"]},
+{name_ja:"鶏肉",name_en:"Chicken",category:"タンパク質",level:2,keywords:["鶏肉","チキン","とり肉","鳥肉","chicken"]},
+{name_ja:"卵白(ウズラ)",name_en:"Egg White quail",category:"タンパク質",level:2,keywords:["ウズラ卵白"]},
+{name_ja:"ラムトライプ",name_en:"Lamb Tripe",category:"タンパク質",level:2,keywords:["ラムトライプ"]},
+{name_ja:"ダチョウ",name_en:"Ostrich",category:"タンパク質",level:2,keywords:["ダチョウ"]},
+{name_ja:"豚心臓",name_en:"Pork Heart",category:"タンパク質",level:2,keywords:["豚心臓"]},
+{name_ja:"豚腎臓",name_en:"Pork Kidney",category:"タンパク質",level:2,keywords:["豚腎臓"]},
+{name_ja:"豚皮",name_en:"Pork Skins",category:"タンパク質",level:2,keywords:["豚皮"]},
+{name_ja:"七面鳥(ターキー)",name_en:"Turkey",category:"タンパク質",level:2,keywords:["七面鳥","ターキー","turkey"]},
+{name_ja:"鹿肉",name_en:"Venison",category:"タンパク質",level:2,keywords:["鹿肉","ベニソン","venison"]},
+{name_ja:"あさり",name_en:"Clam",category:"魚介類",level:2,keywords:["あさり","アサリ"]},
+{name_ja:"タラ",name_en:"Cod",category:"魚介類",level:2,keywords:["タラ","たら","鱈","cod"]},
+{name_ja:"魚粉",name_en:"Fish Meal",category:"魚介類",level:2,keywords:["魚粉","フィッシュミール"]},
+{name_ja:"ヒラメ",name_en:"Flounder",category:"魚介類",level:2,keywords:["ヒラメ","ひらめ"]},
+{name_ja:"緑イ貝",name_en:"Green Mussel",category:"魚介類",level:2,keywords:["緑イ貝"]},
+{name_ja:"メンハーデン",name_en:"Menhaden",category:"魚介類",level:2,keywords:["メンハーデン"]},
+{name_ja:"カキ",name_en:"Oyster",category:"魚介類",level:2,keywords:["カキ","かき","牡蠣","オイスター"]},
+{name_ja:"サーモンミール",name_en:"Salmon Meal",category:"魚介類",level:2,keywords:["サーモンミール"]},
+{name_ja:"サンマ",name_en:"Saury",category:"魚介類",level:2,keywords:["サンマ","さんま","秋刀魚"]},
+{name_ja:"ホタテ",name_en:"Scallops",category:"魚介類",level:2,keywords:["ホタテ","ほたて","帆立"]},
+{name_ja:"ホキ",name_en:"Hoki",category:"魚介類",level:2,keywords:["ホキ"]},
+{name_ja:"パプリカ",name_en:"Paprika",category:"ハーブ",level:2,keywords:["パプリカ"]},
+{name_ja:"パセリ",name_en:"Parsley",category:"ハーブ",level:2,keywords:["パセリ"]},
+{name_ja:"ナイアシン",name_en:"Niacin",category:"添加剤",level:2,keywords:["ナイアシン"]},
+{name_ja:"ビタミンB1",name_en:"Vitamin B1",category:"添加剤",level:2,keywords:["ビタミンB1","チアミン"]},
+{name_ja:"ビタミンD3",name_en:"Vitamin D3",category:"添加剤",level:2,keywords:["ビタミンD3"]},
+{name_ja:"ビタミンE",name_en:"Vitamin E",category:"添加剤",level:2,keywords:["ビタミンE","トコフェロール"]},
+{name_ja:"E407 カラギナン",name_en:"E407",category:"増粘剤",level:2,keywords:["E407","ユーケマ"]},
+{name_ja:"もやし",name_en:"Bean Sprouts",category:"野菜",level:2,keywords:["もやし","モヤシ"]},
+{name_ja:"ビートパルプ",name_en:"Beet Pulp",category:"野菜",level:2,keywords:["ビートパルプ"]},
+{name_ja:"ひよこ豆",name_en:"Chickpeas",category:"野菜",level:2,keywords:["ひよこ豆","ガルバンゾ"]},
+{name_ja:"茄子",name_en:"Eggplant",category:"野菜",level:2,keywords:["茄子","なす","ナス"]},
+{name_ja:"レタス(リーフ)",name_en:"Lettuce leaf",category:"野菜",level:2,keywords:["リーフレタス"]},
+{name_ja:"レタス(サニー)",name_en:"Lettuce sunny",category:"野菜",level:2,keywords:["サニーレタス"]},
+{name_ja:"きのこ(しめじ)",name_en:"Shimeji",category:"野菜",level:2,keywords:["しめじ","シメジ"]},
+{name_ja:"エンドウ(スナップ)",name_en:"Peas snap",category:"野菜",level:2,keywords:["スナップエンドウ"]},
+{name_ja:"ピーマン",name_en:"Pepper green",category:"野菜",level:2,keywords:["ピーマン"]},
+{name_ja:"大豆",name_en:"Soy Bean",category:"野菜",level:2,keywords:["大豆","だいず","ソイ","soy","soybean"]},
+{name_ja:"ほうれん草",name_en:"Spinach",category:"野菜",level:2,keywords:["ほうれん草","ホウレンソウ","spinach"]},
+{name_ja:"E340 リン酸一カリウム類",name_en:"Monopotassium Phosphate",category:"PH調整剤",level:1,keywords:["E340","リン酸一カリウム"]},
+{name_ja:"ベータトコフェロール",name_en:"Tocopherol Beta",category:"抗酸化剤",level:1,keywords:["ベータトコフェロール"]},
+{name_ja:"デルタトコフェロール",name_en:"Tocopherol Delta",category:"抗酸化剤",level:1,keywords:["デルタトコフェロール"]},
+{name_ja:"ガンマトコフェロール",name_en:"Tocopherol Gamma",category:"抗酸化剤",level:1,keywords:["ガンマトコフェロール"]},
+{name_ja:"ミックストコフェロール",name_en:"Mix-Tocopherol",category:"抗酸化剤",level:1,keywords:["ミックストコフェロール","混合トコフェロール"]},
+{name_ja:"E300 アスコルビン酸(ビタミンC)",name_en:"Ascorbic Acid",category:"抗酸化剤",level:1,keywords:["アスコルビン酸","E300"]},
+{name_ja:"E321 BHT",name_en:"BHT",category:"抗酸化剤",level:1,keywords:["BHT","ブチルヒドロキシトルエン","E321"]},
+{name_ja:"ヨーグルト(ギリシャ)",name_en:"Greek Yogurt",category:"乳製品",level:1,keywords:["ギリシャヨーグルト"]},
+{name_ja:"E322 レシチン",name_en:"Lecithins",category:"乳化剤",level:1,keywords:["レシチン","E322","lecithin"]},
+{name_ja:"牛脂",name_en:"Beef Tallow",category:"油脂",level:1,keywords:["牛脂","ビーフタロー"]},
+{name_ja:"クリルオイル(オキアミ油)",name_en:"Krill Oil",category:"油脂",level:1,keywords:["クリルオイル","オキアミ油"]},
+{name_ja:"ゴマ油",name_en:"Sesame Oil",category:"油脂",level:1,keywords:["ゴマ油","ごま油","胡麻油","sesame oil"]},
+{name_ja:"ひまわり油",name_en:"Sunflower Oil",category:"油脂",level:1,keywords:["ひまわり油","サンフラワー"]},
+{name_ja:"DHA(オメガ3)",name_en:"DHA",category:"脂肪酸",level:1,keywords:["DHA","ドコサヘキサエン酸"]},
+{name_ja:"ローズベンガル（赤色105号）",name_en:"Rose Bengal",category:"食用色素",level:1,keywords:["ローズベンガル","赤色105号"]},
+{name_ja:"エリスロシン（赤色3号）",name_en:"Erythrosine",category:"食用色素",level:1,keywords:["エリスロシン","赤色3号","E127"]},
+{name_ja:"ファーストグリーン（緑色3号）",name_en:"Fast Green",category:"食用色素",level:1,keywords:["ファーストグリーン","緑色3号"]},
+{name_ja:"イチゴ",name_en:"Strawberries",category:"果物",level:1,keywords:["イチゴ","いちご","苺","ストロベリー"]},
+{name_ja:"パン(全粒粉)",name_en:"Bread wheat",category:"穀物",level:1,keywords:["全粒粉パン","全粒粉"]},
+{name_ja:"麺(そば)",name_en:"Noodle soba",category:"穀物",level:1,keywords:["そば","蕎麦","ソバ","soba"]},
+{name_ja:"麺(うどん)",name_en:"Noodle udon",category:"穀物",level:1,keywords:["うどん","ウドン","udon"]},
+{name_ja:"米(玄米)",name_en:"Rice brown",category:"穀物",level:1,keywords:["玄米"]},
+{name_ja:"ソルガム",name_en:"Sorghum",category:"穀物",level:1,keywords:["ソルガム","モロコシ"]},
+{name_ja:"ピーカンナッツ殻粉末",name_en:"Pecan Nut Shell",category:"その他",level:1,keywords:["ピーカンナッツ","ペカン"]},
+{name_ja:"ピーナッツ",name_en:"Peanuts",category:"ナッツ",level:1,keywords:["ピーナッツ","落花生","peanut"]},
+{name_ja:"E211 安息香酸ナトリウム",name_en:"Sodium Benzoate",category:"保存料",level:1,keywords:["安息香酸ナトリウム","E211"]},
+{name_ja:"乾燥乳酸菌カゼイ発酵物",name_en:"Lactobacillus Casei",category:"プロバイオ",level:1,keywords:["乳酸菌カゼイ"]},
+{name_ja:"牛レバー",name_en:"Beef Liver",category:"タンパク質",level:1,keywords:["牛レバー","ビーフレバー"]},
+{name_ja:"ビーフミール",name_en:"Beef Meal",category:"タンパク質",level:1,keywords:["ビーフミール"]},
+{name_ja:"鶏肉副産物",name_en:"Chicken By Product",category:"タンパク質",level:1,keywords:["鶏肉副産物"]},
+{name_ja:"チキンミール",name_en:"Chicken Meal",category:"タンパク質",level:1,keywords:["チキンミール"]},
+{name_ja:"ダックレバー",name_en:"Duck Liver",category:"タンパク質",level:1,keywords:["ダックレバー","鴨レバー"]},
+{name_ja:"ダックミール",name_en:"Duck Meal",category:"タンパク質",level:1,keywords:["ダックミール","鴨ミール"]},
+{name_ja:"卵黄(ウズラ)",name_en:"Egg Yolk quail",category:"タンパク質",level:1,keywords:["ウズラ卵黄"]},
+{name_ja:"子羊(ラム)",name_en:"Lamb",category:"タンパク質",level:1,keywords:["子羊","ラム","ラム肉","lamb"]},
+{name_ja:"ポークミール",name_en:"Pork Meal",category:"タンパク質",level:1,keywords:["ポークミール"]},
+{name_ja:"七面鳥心臓(ハツ)",name_en:"Turkey Hearts",category:"タンパク質",level:1,keywords:["七面鳥心臓"]},
+{name_ja:"ターキーミール",name_en:"Turkey Meal",category:"タンパク質",level:1,keywords:["ターキーミール"]},
+{name_ja:"カツオ",name_en:"Bonito",category:"魚介類",level:1,keywords:["カツオ","かつお","鰹"]},
+{name_ja:"ハマグリ",name_en:"Clam",category:"魚介類",level:1,keywords:["ハマグリ","はまぐり","蛤"]},
+{name_ja:"タラミール",name_en:"Cod Meal",category:"魚介類",level:1,keywords:["タラミール"]},
+{name_ja:"カニ",name_en:"Crab",category:"魚介類",level:1,keywords:["カニ","かに","蟹","crab"]},
+{name_ja:"トビウオ",name_en:"Flying Fish",category:"魚介類",level:1,keywords:["トビウオ","あご"]},
+{name_ja:"アジ",name_en:"Horse Mackerel",category:"魚介類",level:1,keywords:["アジ","あじ","鯵"]},
+{name_ja:"イワシ",name_en:"Sardine",category:"魚介類",level:1,keywords:["イワシ","いわし","鰯"]},
+{name_ja:"スズキ",name_en:"Sea Bass",category:"魚介類",level:1,keywords:["スズキ","すずき"]},
+{name_ja:"エビ",name_en:"Shrimp",category:"魚介類",level:1,keywords:["エビ","えび","海老","shrimp"]},
+{name_ja:"マス",name_en:"Trout",category:"魚介類",level:1,keywords:["マス","ます","鱒","trout"]},
+{name_ja:"バジル",name_en:"Basil",category:"ハーブ",level:1,keywords:["バジル","basil"]},
+{name_ja:"ミント",name_en:"Mint",category:"ハーブ",level:1,keywords:["ミント","mint","ハッカ"]},
+{name_ja:"メープルシロップ",name_en:"Maple Syrup",category:"甘味料",level:1,keywords:["メープルシロップ"]},
+{name_ja:"E420 ソルビトール",name_en:"Sorbitol",category:"甘味料",level:1,keywords:["ソルビトール","E420"]},
+{name_ja:"コリン",name_en:"Choline",category:"添加剤",level:1,keywords:["コリン","塩化コリン"]},
+{name_ja:"葉酸",name_en:"Folic Acid",category:"添加剤",level:1,keywords:["葉酸"]},
+{name_ja:"グルコサミン",name_en:"Glucosamine",category:"添加剤",level:1,keywords:["グルコサミン"]},
+{name_ja:"L-カルニチン",name_en:"L-carnitine",category:"添加剤",level:1,keywords:["L-カルニチン","カルニチン"]},
+{name_ja:"ポリリン酸ナトリウム",name_en:"Sodium Polyphosphate",category:"添加剤",level:1,keywords:["ポリリン酸ナトリウム"]},
+{name_ja:"E414 アラビアガム",name_en:"Gum Arabic",category:"増粘剤",level:1,keywords:["アラビアガム","E414"]},
+{name_ja:"カラギーナン",name_en:"Carrageenan",category:"海藻",level:1,keywords:["カラギーナン","カラギナン"]},
+{name_ja:"キャッサバ粉",name_en:"Cassava Flour",category:"野菜",level:1,keywords:["キャッサバ"]},
+{name_ja:"ニンニク",name_en:"Garlic",category:"野菜",level:1,keywords:["ニンニク","にんにく","ガーリック","garlic"]},
+{name_ja:"ケール",name_en:"Kale",category:"野菜",level:1,keywords:["ケール"]},
+{name_ja:"きのこ(えのき)",name_en:"Mushroom enoki",category:"野菜",level:1,keywords:["えのき","エノキ"]},
+{name_ja:"納豆",name_en:"Natto",category:"野菜",level:1,keywords:["納豆","なっとう"]},
+{name_ja:"じゃがいも",name_en:"Potatoes",category:"野菜",level:1,keywords:["じゃがいも","ジャガイモ","ポテト","potato"]},
+{name_ja:"大根",name_en:"Radish",category:"野菜",level:1,keywords:["大根","だいこん"]},
+{name_ja:"わかめ",name_en:"Wakame",category:"海藻",level:1,keywords:["わかめ","ワカメ"]},
+{name_ja:"牛肉",name_en:"Beef",category:"タンパク質",level:0,keywords:["牛肉","ビーフ","beef"]},
+{name_ja:"米(白米)",name_en:"Rice",category:"穀物",level:0,keywords:["白米","米","こめ","ライス","rice"]},
+{name_ja:"バター",name_en:"Butter",category:"乳製品",level:0,keywords:["バター","butter"]},
+{name_ja:"キャノーラ油",name_en:"Canola Oil",category:"油脂",level:0,keywords:["キャノーラ油","菜種油","canola"]},
+{name_ja:"バナナ",name_en:"Bananas",category:"果物",level:0,keywords:["バナナ","banana"]},
+{name_ja:"トマト",name_en:"Tomato",category:"果物",level:0,keywords:["トマト","tomato"]},
+{name_ja:"鴨肉(ダック)",name_en:"Duck",category:"タンパク質",level:0,keywords:["鴨肉","ダック肉","合鴨","duck"]},
+{name_ja:"馬肉",name_en:"Horsemeat",category:"タンパク質",level:0,keywords:["馬肉"]},
+{name_ja:"豆腐",name_en:"Tofu",category:"タンパク質",level:0,keywords:["豆腐","とうふ","tofu"]},
+{name_ja:"人参",name_en:"Carrots",category:"野菜",level:0,keywords:["人参","にんじん","ニンジン"]},
+{name_ja:"ブロッコリー",name_en:"Broccoli",category:"野菜",level:0,keywords:["ブロッコリー"]},
+{name_ja:"キャベツ",name_en:"Cabbage",category:"野菜",level:0,keywords:["キャベツ"]},
+{name_ja:"かぼちゃ",name_en:"Pumpkin",category:"野菜",level:0,keywords:["かぼちゃ","カボチャ"]},
+{name_ja:"サツマイモ",name_en:"Sweet Potato",category:"野菜",level:0,keywords:["サツマイモ","さつまいも"]},
+{name_ja:"ゼラチン",name_en:"Gelatin",category:"その他",level:0,keywords:["ゼラチン"]},
+{name_ja:"米粉",name_en:"Rice Flour",category:"穀物",level:0,keywords:["米粉"]},
+{name_ja:"鶏レバー",name_en:"Chicken Liver",category:"タンパク質",level:0,keywords:["鶏レバー","チキンレバー"]},
+{name_ja:"卵黄(鶏)",name_en:"Egg Yolk",category:"タンパク質",level:0,keywords:["卵黄","鶏卵黄"]},
+{name_ja:"サバ",name_en:"Mackerel",category:"魚介類",level:0,keywords:["サバ","さば","鯖"]},
+{name_ja:"きゅうり",name_en:"Cucumber",category:"野菜",level:0,keywords:["きゅうり","キュウリ"]},
+{name_ja:"白菜",name_en:"Chinese Cabbage",category:"野菜",level:0,keywords:["白菜","はくさい"]}
+];
+const ENV_DATA=[
+{name_ja:"アンモニア",name_en:"Ammonia",category:"化学物質",level:3,keywords:["アンモニア"]},
+{name_ja:"シラカバ",name_en:"Birch",category:"樹木",level:3,keywords:["シラカバ","白樺"]},
+{name_ja:"綿",name_en:"Cotton",category:"素材",level:3,keywords:["綿","めん","わた","コットン","cotton"]},
+{name_ja:"カーブラリア",name_en:"Curvularia",category:"カビ",level:3,keywords:["カーブラリア"]},
+{name_ja:"アヒルまたはカモの羽",name_en:"Duck feathers",category:"動物",level:3,keywords:["アヒルの羽","カモの羽"]},
+{name_ja:"ノミ",name_en:"Fleas",category:"昆虫",level:3,keywords:["ノミ","のみ","flea"]},
+{name_ja:"ヘラオオバコ",name_en:"Hera Plantain",category:"植物",level:3,keywords:["ヘラオオバコ"]},
+{name_ja:"アブ",name_en:"Horseflies",category:"昆虫",level:3,keywords:["アブ"]},
+{name_ja:"ジュート(サイザル麻)",name_en:"Jute (sisal)",category:"素材",level:3,keywords:["ジュート","サイザル麻"]},
+{name_ja:"ラベンダー",name_en:"Lavender",category:"植物",level:3,keywords:["ラベンダー","lavender"]},
+{name_ja:"牛皮",name_en:"Leather",category:"素材",level:3,keywords:["牛皮","レザー","leather"]},
+{name_ja:"ヨモギ",name_en:"Mugwort",category:"植物",level:3,keywords:["ヨモギ","よもぎ"]},
+{name_ja:"ニグロスポラ",name_en:"Nigrospora Sphaerica",category:"カビ",level:3,keywords:["ニグロスポラ"]},
+{name_ja:"ナイロン",name_en:"Nylon",category:"素材",level:3,keywords:["ナイロン","nylon"]},
+{name_ja:"オリーブ",name_en:"Olive",category:"樹木",level:3,keywords:["オリーブ"]},
+{name_ja:"パンジー",name_en:"Pansy",category:"植物",level:3,keywords:["パンジー"]},
+{name_ja:"松の花粉",name_en:"Pine Pollen",category:"花粉",level:3,keywords:["松の花粉","松花粉"]},
+{name_ja:"クサヨシ",name_en:"Reed Canary Grass",category:"草",level:3,keywords:["クサヨシ"]},
+{name_ja:"もみ殻",name_en:"Rice Husk",category:"植物",level:3,keywords:["もみ殻","籾殻"]},
+{name_ja:"セイバンモロコシ",name_en:"Sorghum Halepense",category:"草",level:3,keywords:["セイバンモロコシ"]},
+{name_ja:"ショウブ",name_en:"Sweet Flag",category:"植物",level:3,keywords:["ショウブ","菖蒲"]},
+{name_ja:"アザミ",name_en:"Thistle",category:"植物",level:3,keywords:["アザミ","薊"]},
+{name_ja:"シラゲガヤ",name_en:"Velvet grass",category:"草",level:3,keywords:["シラゲガヤ"]},
+{name_ja:"蜂",name_en:"Bee",category:"昆虫",level:2,keywords:["蜂","ハチ","ミツバチ","bee"]},
+{name_ja:"クロマツ",name_en:"Black Pine",category:"樹木",level:2,keywords:["クロマツ","黒松"]},
+{name_ja:"猫",name_en:"Cats",category:"動物",level:2,keywords:["猫","ネコ","ねこ","cat"]},
+{name_ja:"クラドスポリウム(クロカビ)",name_en:"Cladosporium",category:"カビ",level:2,keywords:["クラドスポリウム","クロカビ"]},
+{name_ja:"ドレクスレア",name_en:"Drechslera",category:"カビ",level:2,keywords:["ドレクスレア"]},
+{name_ja:"ニワトコ",name_en:"Elderberry",category:"植物",level:2,keywords:["ニワトコ"]},
+{name_ja:"過酸化水素",name_en:"Hydrogen Peroxide",category:"化学物質",level:2,keywords:["過酸化水素","オキシドール"]},
+{name_ja:"ハンノキ",name_en:"Japanese Alder",category:"樹木",level:2,keywords:["ハンノキ"]},
+{name_ja:"マウス",name_en:"Mice",category:"動物",level:2,keywords:["マウス","ネズミ"]},
+{name_ja:"カビI(有機物で成長する菌)",name_en:"Mold I",category:"カビ",level:2,keywords:["カビI"]},
+{name_ja:"松",name_en:"Pine Tree",category:"樹木",level:2,keywords:["松","マツ","pine"]},
+{name_ja:"プルラリア",name_en:"Pullularia",category:"カビ",level:2,keywords:["プルラリア"]},
+{name_ja:"ブタクサ",name_en:"Ragweed",category:"植物",level:2,keywords:["ブタクサ"]},
+{name_ja:"クモノスカビ",name_en:"Rhizopus",category:"カビ",level:2,keywords:["クモノスカビ"]},
+{name_ja:"銀",name_en:"Silver",category:"金属",level:2,keywords:["銀","シルバー"]},
+{name_ja:"ブドウ球菌",name_en:"Staphylococci",category:"菌",level:2,keywords:["ブドウ球菌"]},
+{name_ja:"畳マット",name_en:"Tatami Mats",category:"素材",level:2,keywords:["畳","タタミ","tatami"]},
+{name_ja:"ヒメガマ",name_en:"Typha Domingensis",category:"植物",level:2,keywords:["ヒメガマ"]},
+{name_ja:"麦わら",name_en:"Wheat Straw",category:"植物",level:2,keywords:["麦わら"]},
+{name_ja:"シロツメクサ",name_en:"White Clover",category:"植物",level:2,keywords:["シロツメクサ","クローバー"]},
+{name_ja:"ヤナギ",name_en:"Willow Tree",category:"樹木",level:2,keywords:["ヤナギ","柳"]},
+{name_ja:"コウジカビ(アスペルギルス)",name_en:"Aspergillus Fumigatus",category:"カビ",level:1,keywords:["コウジカビ","アスペルギルス"]},
+{name_ja:"オーレオバシジウム(黒酵母)",name_en:"Aureobasidium",category:"カビ",level:1,keywords:["オーレオバシジウム","黒酵母"]},
+{name_ja:"イチゴツナギ",name_en:"Bluegrass",category:"草",level:1,keywords:["イチゴツナギ"]},
+{name_ja:"そば殻",name_en:"Buckwheat Husk",category:"素材",level:1,keywords:["そば殻","蕎麦殻"]},
+{name_ja:"ヒノキ",name_en:"Cypress Tree",category:"樹木",level:1,keywords:["ヒノキ","檜","cypress"]},
+{name_ja:"犬",name_en:"Dogs",category:"動物",level:1,keywords:["犬","イヌ","dog"]},
+{name_ja:"ハウスダストダニ",name_en:"House Dust Mite",category:"ダニ",level:1,keywords:["ハウスダスト","ダストダニ"]},
+{name_ja:"セイヨウネズミ",name_en:"Juniper Bush",category:"樹木",level:1,keywords:["セイヨウネズミ","juniper"]},
+{name_ja:"オーク材",name_en:"Oak Wood",category:"素材",level:1,keywords:["オーク材","オーク","oak"]},
+{name_ja:"ハト",name_en:"Pigeons",category:"動物",level:1,keywords:["ハト","鳩"]},
+{name_ja:"プラスチック",name_en:"Plastic",category:"素材",level:1,keywords:["プラスチック","plastic"]},
+{name_ja:"ポリエステル",name_en:"Polyester",category:"素材",level:1,keywords:["ポリエステル","polyester"]},
+{name_ja:"稲わら",name_en:"Rice Straw",category:"植物",level:1,keywords:["稲わら"]},
+{name_ja:"ドクムギ",name_en:"Ryegrass",category:"草",level:1,keywords:["ドクムギ"]},
+{name_ja:"シバムギ",name_en:"Scutch Grass",category:"草",level:1,keywords:["シバムギ"]},
+{name_ja:"水酸化ナトリウム",name_en:"Sodium Hydroxide",category:"化学物質",level:1,keywords:["水酸化ナトリウム","苛性ソーダ"]},
+{name_ja:"たばこの煙",name_en:"Tobacco Smoke",category:"その他",level:1,keywords:["たばこ","タバコ","煙"]},
+{name_ja:"ウール",name_en:"Wool",category:"素材",level:1,keywords:["ウール","羊毛","wool"]},
+{name_ja:"アキノキリンソウ",name_en:"Aaron's Rod",category:"植物",level:0,keywords:["アキノキリンソウ"]},
+{name_ja:"アルテルナリア",name_en:"Alternaria",category:"カビ",level:0,keywords:["アルテルナリア"]},
+{name_ja:"アルミニウム",name_en:"Aluminum",category:"金属",level:0,keywords:["アルミニウム","アルミ"]},
+{name_ja:"ハルガヤ",name_en:"Anthoxanthum",category:"草",level:0,keywords:["ハルガヤ"]},
+{name_ja:"セイヨウトネリコ",name_en:"Ash Tree",category:"樹木",level:0,keywords:["セイヨウトネリコ"]},
+{name_ja:"重曹",name_en:"Baking Soda",category:"化学物質",level:0,keywords:["重曹"]},
+{name_ja:"ブナ",name_en:"Beech Tree",category:"樹木",level:0,keywords:["ブナ"]},
+{name_ja:"カンジダアルビカンス",name_en:"Candida Albicans",category:"カビ",level:0,keywords:["カンジダ"]},
+{name_ja:"杉",name_en:"Cedar",category:"樹木",level:0,keywords:["杉","スギ","cedar"]},
+{name_ja:"ゴキブリ",name_en:"Cockroaches",category:"昆虫",level:0,keywords:["ゴキブリ"]},
+{name_ja:"銅",name_en:"Copper",category:"金属",level:0,keywords:["銅"]},
+{name_ja:"ヒノキの花粉",name_en:"Cypress Pollen",category:"花粉",level:0,keywords:["ヒノキ花粉"]},
+{name_ja:"タンポポ",name_en:"Dandelion",category:"植物",level:0,keywords:["タンポポ","たんぽぽ"]},
+{name_ja:"アヒルまたはカモの羽毛",name_en:"Duck Down",category:"素材",level:0,keywords:["羽毛","ダウン"]},
+{name_ja:"シロザ",name_en:"Fat Hen",category:"植物",level:0,keywords:["シロザ"]},
+{name_ja:"フザリウム",name_en:"Fusarium",category:"カビ",level:0,keywords:["フザリウム"]},
+{name_ja:"ゴールド",name_en:"Gold",category:"金属",level:0,keywords:["ゴールド","金"]},
+{name_ja:"ガチョウの羽",name_en:"Goose feathers",category:"動物",level:0,keywords:["ガチョウの羽"]},
+{name_ja:"鉄",name_en:"Iron",category:"金属",level:0,keywords:["鉄"]},
+{name_ja:"カナムグラ",name_en:"Japanese Hop",category:"植物",level:0,keywords:["カナムグラ"]},
+{name_ja:"カポック",name_en:"Kapok Bush",category:"植物",level:0,keywords:["カポック"]},
+{name_ja:"マラセチア",name_en:"Malassezia",category:"カビ",level:0,keywords:["マラセチア"]},
+{name_ja:"蚊",name_en:"Mosquito",category:"昆虫",level:0,keywords:["蚊"]},
+{name_ja:"桑",name_en:"Mulberry",category:"樹木",level:0,keywords:["桑","クワ"]},
+{name_ja:"檜",name_en:"Oak Tree",category:"樹木",level:0,keywords:["檜"]},
+{name_ja:"カモガヤ",name_en:"Orchard grass",category:"草",level:0,keywords:["カモガヤ"]},
+{name_ja:"アオカビ(ペニシリウム)",name_en:"Penicillium",category:"カビ",level:0,keywords:["アオカビ","ペニシリウム"]},
+{name_ja:"豚の毛",name_en:"Pig Hair",category:"動物",level:0,keywords:["豚の毛"]},
+{name_ja:"白金",name_en:"Platinum",category:"金属",level:0,keywords:["白金","プラチナ"]},
+{name_ja:"うさぎ",name_en:"Rabbits",category:"動物",level:0,keywords:["うさぎ","ウサギ"]},
+{name_ja:"アシ",name_en:"Reed",category:"草",level:0,keywords:["アシ","葦"]},
+{name_ja:"ゴム",name_en:"Rubber",category:"素材",level:0,keywords:["ゴム"]},
+{name_ja:"ギシギシ",name_en:"Rumex Japonicus",category:"植物",level:0,keywords:["ギシギシ"]},
+{name_ja:"サッカロミセス",name_en:"Saccharomyces",category:"カビ",level:0,keywords:["サッカロミセス"]},
+{name_ja:"シルク",name_en:"Silk",category:"素材",level:0,keywords:["シルク","絹"]},
+{name_ja:"ステンフィリウム",name_en:"Stemphylium",category:"カビ",level:0,keywords:["ステンフィリウム"]},
+{name_ja:"ダニ",name_en:"Ticks",category:"ダニ",level:0,keywords:["ダニ"]},
+{name_ja:"オオアワガエリ",name_en:"Timothy Grass",category:"草",level:0,keywords:["オオアワガエリ"]},
+{name_ja:"スズ",name_en:"Tin",category:"金属",level:0,keywords:["スズ"]},
+{name_ja:"ビニール",name_en:"Vinyl",category:"素材",level:0,keywords:["ビニール"]},
+{name_ja:"ハチ",name_en:"Wasp",category:"昆虫",level:0,keywords:["ハチ"]},
+{name_ja:"酵母",name_en:"Yeast",category:"カビ",level:0,keywords:["酵母"]}
+];
+const ALL_FOOD=[...DOG_TOXIC,...FOOD_DATA];
+/* 食品+環境の全データ（判定用） */
+const ALL_DATA=[...DOG_TOXIC,...FOOD_DATA,...ENV_DATA.map(e=>({...e,isEnv:true}))];
+function getLevelInfo(l){switch(l){case -1:return{text:"犬NG（全犬種共通）",cls:"toxic",emoji:"\u2620\uFE0F",grp:"level-toxic"};case 3:return{text:"レベル3（要停止）",cls:"lv3",emoji:"\u{1F6AB}",grp:"level3"};case 2:return{text:"レベル2（要注意）",cls:"lv2",emoji:"\u26A0\uFE0F",grp:"level2"};case 1:return{text:"レベル1（要観察）",cls:"lv1",emoji:"\u{1F440}",grp:"level1"};default:return{text:"異常なし",cls:"safe",emoji:"\u2705",grp:"level-safe"};}}
+function normalizeText(t){return t.replace(/[\uFF21-\uFF3A\uFF41-\uFF5A\uFF10-\uFF19]/g,s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/\u3000/g,' ').replace(/[\u30A1-\u30F6]/g,s=>String.fromCharCode(s.charCodeAt(0)-0x60)).replace(/\u30FC/g,'\u30FC').toLowerCase().replace(/\s+/g,' ').trim();}
+function switchTab(n){document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-'+n).classList.add('active');const m={text:0,food:1,env:2};document.querySelectorAll('.tab-btn')[m[n]].classList.add('active');}
+/**
+ * matchIngredients - 入力テキストからアレルギー成分を検索
+ * 食品＋環境の全データを対象に、双方向の部分一致で複数ヒットを返す
+ * ・入力にキーワードが含まれる（従来通り）
+ * ・キーワードに入力語が含まれる（新規：部分一致で複数ヒット）
+ */
+function matchIngredients(input){
+    const n=normalizeText(input);
+    /* 入力をカンマ・読点・スペース・改行で分割して個別の検索語にする */
+    const terms=n.split(/[,、，\s\n\r\t]+/).filter(t=>t.length>=1);
+    const matched=[];
+    const seen=new Set();
+    /* 日本語（CJK文字）かどうか判定：1文字でもOKにする */
+    const isCJK=s=>/[\u3000-\u9FFF\uF900-\uFAFF]/.test(s);
+    /* 最小文字数: 日本語なら1文字、英数字なら2文字以上 */
+    const minLen=s=>isCJK(s)?1:2;
+    for(let i=0;i<ALL_DATA.length;i++){
+        const item=ALL_DATA[i];
+        let found=false;
+        /* 方法1: 入力全体にキーワードが含まれるか（従来通り） */
+        for(const kw of item.keywords){
+            const nkw=normalizeText(kw);
+            if(nkw.length>=minLen(nkw)&&n.includes(nkw)){found=true;break;}
+        }
+        /* 方法2: 各入力語がキーワードに含まれるか（部分一致・逆方向） */
+        if(!found){
+            for(const term of terms){
+                if(term.length<minLen(term))continue;
+                for(const kw of item.keywords){
+                    const nkw=normalizeText(kw);
+                    if(nkw.length>=minLen(nkw)&&nkw.includes(term)){found=true;break;}
+                }
+                if(found)break;
+                /* name_ja の部分一致 */
+                const nn=normalizeText(item.name_ja);
+                if(nn.includes(term)){found=true;break;}
+                /* name_en の部分一致 */
+                if(item.name_en){
+                    const ne=item.name_en.toLowerCase();
+                    if(term.length>=minLen(term)&&ne.includes(term)){found=true;break;}
+                }
+            }
+        }
+        /* 方法3: name_ja / name_en 全体一致（従来通り） */
+        if(!found){
+            const nn=normalizeText(item.name_ja);
+            if(nn.length>=minLen(nn)&&n.includes(nn))found=true;
+        }
+        if(!found&&item.name_en){
+            const ne=item.name_en.toLowerCase();
+            if(ne.length>=3&&n.includes(ne))found=true;
+        }
+        if(found&&!seen.has(i)){seen.add(i);matched.push(item);}
+    }
+    return matched;
+}
+function analyzeText(){const input=document.getElementById('ingredientInput').value.trim();if(!input){alert('原材料を入力してください');return;}displayResults(matchIngredients(input),'textResults');}
+function displayResults(items,targetId){
+    const el=document.getElementById(targetId);el.style.display='block';
+    const toxic=items.filter(i=>i.level===-1),lv3=items.filter(i=>i.level===3),lv2=items.filter(i=>i.level===2),lv1=items.filter(i=>i.level===1),safe=items.filter(i=>i.level===0);
+    /* 食品と環境の件数を分けてカウント */
+    const foodHits=items.filter(i=>!i.isEnv),envHits=items.filter(i=>i.isEnv);
+    let html='';
+    if(!items.length){
+        html+='<div class="card"><div class="result-summary result-unknown">\u{1F50D} 該当する成分が見つかりませんでした</div><p style="font-size:13px;color:#666;text-align:center;margin-top:8px;">入力内容を確認するか、原材料名を個別に入力してみてください。</p></div>';
+    }else if(toxic.length>0){
+        html+='<div class="card"><div class="result-summary result-toxic">\u2620\uFE0F 絶対に与えないで！犬に有毒な成分が含まれています！</div><p style="font-size:13px;color:#fff;background:#880000;padding:8px;border-radius:6px;text-align:center;margin-top:8px;">犬全般に危険な成分が '+toxic.length+'件 検出</p></div>';
+    }else if(lv3.length>0){
+        html+='<div class="card"><div class="result-summary result-danger">\u{1F6AB} ぽっけに与えないでください！</div><p style="font-size:13px;color:#c62828;text-align:center;margin-top:8px;">Lv3（要停止）が '+lv3.length+'件</p></div>';
+    }else if(lv2.length>0){
+        html+='<div class="card"><div class="result-summary result-warning">\u26A0\uFE0F 注意が必要な成分があります</div><p style="font-size:13px;color:#e65100;text-align:center;margin-top:8px;">Lv2（要注意）が '+lv2.length+'件</p></div>';
+    }else if(lv1.length>0){
+        html+='<div class="card"><div class="result-summary result-warning" style="background:#e8f5e9;color:#2e7d32;border-color:#a5d6a7;">\u{1F440} 経過観察が必要な成分があります</div></div>';
+    }else{
+        html+='<div class="card"><div class="result-summary result-safe">\u2705 この食品はぽっけに安全です！</div></div>';
+    }
+    /* ヒット件数の内訳表示 */
+    if(items.length){
+        let countInfo='<div style="text-align:center;font-size:12px;color:#666;margin-bottom:12px;">\u{1F4CA} 合計'+items.length+'件ヒット';
+        if(foodHits.length>0)countInfo+='（食品:'+foodHits.length+'件';
+        if(envHits.length>0)countInfo+=(foodHits.length>0?' / ':' （')+'環境:'+envHits.length+'件';
+        if(foodHits.length>0||envHits.length>0)countInfo+='）';
+        countInfo+='</div>';
+        html+='<div class="card"><h2>\u{1F4CB} 検出された成分</h2>'+countInfo+'<div class="match-list">';
+        if(toxic.length)html+=buildGroup(toxic,-1);
+        if(lv3.length)html+=buildGroup(lv3,3);
+        if(lv2.length)html+=buildGroup(lv2,2);
+        if(lv1.length)html+=buildGroup(lv1,1);
+        if(safe.length)html+=buildGroup(safe,0);
+        html+='</div></div>';
+    }
+    el.innerHTML=html;el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function buildGroup(items,level){const info=getLevelInfo(level);let h='<div class="match-group"><div class="match-group-title '+info.grp+'">'+info.emoji+' '+info.text+'（'+items.length+'件）</div>';for(const item of items){const badge=level===0?'OK':level===-1?'危険':'Lv.'+level;const envTag=item.isEnv?'<span style="font-size:10px;background:#e0f2f1;color:#00695c;padding:1px 5px;border-radius:3px;margin-left:4px;">環境</span>':'';h+='<div class="match-item"><span class="level-badge '+info.cls+'">'+badge+'</span><div><span>'+item.name_ja+'（'+item.category+'）'+envTag+'</span>';if(item.reason)h+='<div class="match-item-reason">\u26A0\uFE0F '+item.reason+'</div>';h+='</div></div>';}return h+'</div>';}
+const filters={food:{toxic:true,lv3:true,lv2:true,lv1:true,safe:true},env:{lv3:true,lv2:true,lv1:true,safe:true}};
+function toggleFilter(type,key,btn){filters[type][key]=!filters[type][key];btn.classList.toggle('active');filterList(type);}
+function filterList(type){const data=type==='food'?ALL_FOOD:ENV_DATA;const query=normalizeText(document.getElementById(type+'Search').value);const f=filters[type];const levelMap={'-1':'toxic','3':'lv3','2':'lv2','1':'lv1','0':'safe'};const filtered=data.filter(item=>{if(!f[levelMap[item.level]])return false;if(query){const target=normalizeText(item.name_ja+' '+item.name_en+' '+(item.category||'')+' '+item.keywords.join(' '));if(!target.includes(query))return false;}return true;});renderTable(type,filtered,data.length);}
+function renderTable(type,data,total){const tbody=document.getElementById(type+'TableBody');const sorted=[...data].sort((a,b)=>{const al=a.level===-1?4:a.level,bl=b.level===-1?4:b.level;return bl-al;});let h='';for(const item of sorted){const info=getLevelInfo(item.level);const badge=item.level===0?'OK':item.level===-1?'危険':'Lv.'+item.level;const col3=type==='food'?item.category:item.name_en;h+='<tr><td><span class="level-badge '+info.cls+'">'+badge+'</span></td><td>'+item.name_ja+'</td><td>'+col3+'</td></tr>';}tbody.innerHTML=h;document.getElementById(type+'Count').textContent=data.length+'件表示 / 全'+total+'件';}
+document.addEventListener('DOMContentLoaded',()=>{renderTable('food',ALL_FOOD,ALL_FOOD.length);renderTable('env',ENV_DATA,ENV_DATA.length);});
+</script>
+</body>
+</html>
